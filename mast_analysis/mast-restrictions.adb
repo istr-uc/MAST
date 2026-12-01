@@ -1734,6 +1734,50 @@ package body Mast.Restrictions is
       return True;
    end No_Hard_Local_Deadlines;
    
+   ------------------------
+   -- No_Input_Jitters --
+   ------------------------
+   function No_Input_Jitters
+     (The_System : Mast.Systems.System;
+      Verbose : Boolean := True) return Boolean
+   is
+      Restriction_Name : constant String:="No Input Jitters";
+      A_Link_Ref : Mast.Graphs.Link_Ref;
+      Iterator : Transactions.Link_Iteration_Object;
+      Trans_Ref : Mast.Transactions.Transaction_Ref;
+      It : Transactions.Lists.Iteration_Object;
+      Ev_Ref : Mast.Events.Event_Ref;
+   begin
+      -- Loop for all transactions
+      Mast.Transactions.Lists.Rewind(The_System.Transactions,It);
+      for I in 1..Mast.Transactions.Lists.Size(The_System.Transactions)
+      loop
+         Mast.Transactions.Lists.Get_Next_Item
+           (Trans_Ref,The_System.Transactions,It);
+         -- Loop for all external events in the transaction
+         Mast.Transactions.Rewind_External_Event_Links
+           (Trans_Ref.all,Iterator);
+         for J in 1..Mast.Transactions.Num_Of_External_Event_Links
+           (Trans_Ref.all)
+         loop
+            Mast.Transactions.Get_Next_External_Event_Link
+              (Trans_Ref.all,A_Link_Ref,Iterator);
+            Ev_Ref := A_Link_Ref.Event_Of;
+            -- Check the max jitter of the periodic event
+            if Ev_Ref/=null and then 
+              Ev_Ref.all in Mast.Events.Periodic_Event'Class and then
+               Mast.Events.Periodic_Event'Class(Ev_Ref.all).Max_Jitter /= 0.0 
+            then            
+               Message(Verbose,Restriction_Name,"Transaction: "&
+                         To_String(Mast.Transactions.Name(Trans_Ref.all)));
+               return False;
+            end if;
+         end loop;
+      end loop;
+      -- No input jitters found
+      return True;
+   end No_Input_Jitters;
+   
    ---------------------------------
    -- No_Branch_Event_Handlers --
    ---------------------------------

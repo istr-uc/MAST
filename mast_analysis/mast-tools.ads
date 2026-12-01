@@ -89,6 +89,15 @@ package Mast.Tools is
    -- Fixed_Priorities_Only, No_Permanent_FP_Inside_Composite_Operations,
    -- No_Intermediate_Timing_Requirements
 
+   procedure Non_Preemptive_Regions_Analysis 
+     (The_System : in out Mast.Systems.System;
+      Verbose : Boolean:=True;
+      Stop_Factor_When_Not_Schedulable : Positive:=Positive'Last);
+   -- restricted to Monoprocessor_Only, PCP_Only,
+   -- Fixed_Priorities_Only, No_Permanent_FP_Inside_Composite_Operations,
+   -- No_Intermediate_Timing_Requirements, No_Hard_Local_Deadlines
+   -- No_Initial_Jitters
+   
    procedure EDF_Monoprocessor_Analysis
      (The_System : in out Mast.Systems.System;
       Verbose : Boolean:=True;

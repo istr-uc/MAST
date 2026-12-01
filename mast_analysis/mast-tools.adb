@@ -1595,6 +1595,70 @@ package body Mast.Tools is
          raise Tool_Exceptions.Restriction_Not_Met ;
       end if;
    end Varying_Priorities_Analysis;
+   
+   -------------------------------------
+   -- Non_Preemptive_Regions_Analysis --
+   -------------------------------------
+
+   procedure Non_Preemptive_Regions_Analysis
+     (The_System : in out Mast.Systems.System;
+      Verbose : Boolean:=True;
+      Stop_Factor_When_Not_Schedulable : Positive:=Positive'Last)
+   is
+   begin
+      if Mast.Restrictions.Feasible_Processing_Load
+        (The_System,Verbose)
+      then
+         if Mast.Restrictions.Fixed_Priority_Only
+           (The_System,Verbose)
+           and then Mast.Restrictions.Monoprocessor_Only
+             (The_System,Verbose)
+           and then Mast.Restrictions.PCP_Only
+             (The_System,Verbose)
+           and then 
+           Mast.Restrictions.Global_Timing_Requirements_Have_Referenced_Event
+             (The_System,Verbose)
+           and then Mast.Restrictions.Referenced_Events_Are_External_Only
+             (The_System,Verbose)
+           and then Mast.Restrictions.No_Intermediate_Timing_Requirements
+             (The_System,Verbose)
+           and then Mast.Restrictions.
+           No_Permanent_FP_Inside_Composite_Operations
+             (The_System,Verbose)
+           and then Mast.Restrictions.No_Hard_Local_Deadlines
+             (The_System,Verbose)
+           and then Mast.Restrictions.No_Input_Jitters
+             (The_System,Verbose)
+           and then not Mast.Restrictions.Has_Bursty_Event_With_Polling_Server
+             (The_System,Verbose)
+         then
+            Calculate_Blocking_Times(The_System,Verbose);
+            Mast.Monoprocessor_Tools.Non_Preemptive_Regions_Analysis
+              (The_System,Verbose,
+               Stop_Factor_When_Not_Schedulable);
+         else
+            if Verbose then
+               Put_Line("Non Preemptive Regions Analysis");
+               Put_Line("  Analysis not valid for this kind of system");
+            end if;
+            if Mast.Restrictions.Has_Bursty_Event_With_Polling_Server
+              (The_System,Verbose)
+            then
+               Put_Line("Non Preemptive Regions Analysis is not valid for");
+               Put_Line(" systems with bursty events processed through a");
+               Put_Line(" polling server.");
+               Put_Line("Use the default of an offset-based analysis tool."); 
+            end if;
+            Tool_Exceptions.Set_Restriction_Message
+              ("Non Preemptive Regions Analysis Restrictions not met: "&
+                 Tool_Exceptions.Restriction_Message);
+            raise Tool_Exceptions.Restriction_Not_Met;
+         end if;
+      else
+         Tool_Exceptions.Set_Restriction_Message("Utilization_Too_High");
+         raise Tool_Exceptions.Restriction_Not_Met ;
+      end if;
+   end Non_Preemptive_Regions_Analysis;
 
    -----------------------------------------------
    -- Calculate_Processing_Resource_Utilization --

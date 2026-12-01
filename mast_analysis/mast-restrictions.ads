@@ -183,6 +183,13 @@ package Mast.Restrictions is
    -- Checks if there are no hard local deadlines in the transactions
    -- of the system
 
+   function No_Input_Jitters
+     (The_System : Mast.Systems.System;
+      Verbose : Boolean := True)
+     return Boolean;
+   -- Checks if there are no input jitters in the transactions
+   -- of the system
+
    -----------------------------------
    -- Transaction Kind Restrictions --
    -----------------------------------
