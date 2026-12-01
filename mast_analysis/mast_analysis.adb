@@ -108,7 +108,8 @@ procedure Mast_Analysis is
       Non_Preemptive_RM,
       Edf_Monoprocessor,
       Edf_Within_Priorities,
-      Varying_Priorities);
+      Varying_Priorities,
+      Non_Preemptive_Regions);
    User_Analysis : Mast.General_Analysis_Tools;
    Requested_Analysis_Tool, Actual_Analysis_Tool : Requested_Analysis_Tools;
    isLocal       : Boolean                   := False;
@@ -173,6 +174,9 @@ begin
       elsif Argument (1) = "varying_priorities" then
          The_Tool := Tools.Varying_Priorities_Analysis'Access;
          Requested_Analysis_Tool := Varying_Priorities;
+      elsif Argument (1) = "non_preemptive_regions" then
+         The_Tool := Tools.Non_Preemptive_Regions_Analysis'Access;
+         Requested_Analysis_Tool := Non_Preemptive_Regions;
       elsif Argument (1) = "edf_monoprocessor" then
          The_Tool := Tools.EDF_Monoprocessor_Analysis'Access;
          Requested_Analysis_Tool := Edf_Monoprocessor;
@@ -891,6 +895,7 @@ exception
       Put_Line ("          edf_within_priorities");
       Put_Line ("          edf_monoprocessor");
       Put_Line ("          varying_priorities");
+      Put_Line ("          non_preemptive_regions");
       Put_Line ("          classic_rm");
       Put_Line ("          non_preemptive_rm");
       Put_Line ("          parse");
