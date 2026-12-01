@@ -148,6 +148,10 @@ begin
    Insert_At_Cursor(Buffer=>Buf,Text=>"                               analyis, optimized for treating preemptive"&NL);
    Insert_At_Cursor(Buffer=>Buf,Text=>"                               tasks or hybrid systems with both"&NL);
    Insert_At_Cursor(Buffer=>Buf,Text=>"                               preemptive and non-preemptive tasks"&NL);
+   Insert_At_Cursor(Buffer=>Buf,Text=>"           non_preemptive_regions : non preemptive regions analysis for"&NL);
+   Insert_At_Cursor(Buffer=>Buf,Text=>"                                    linear fixed-priority monoprocessor systems"&NL);
+   Insert_At_Cursor(Buffer=>Buf,Text=>"                                    with transations representing tasks composed of"&NL);
+   Insert_At_Cursor(Buffer=>Buf,Text=>"                                    non preemptive regions"&NL);
    Insert_At_Cursor(Buffer=>Buf,Text=>"           varying_priorities : varying priorities analysis for"&NL);
    Insert_At_Cursor(Buffer=>Buf,Text=>"                                linear fixed-priority monoprocessor systems"&NL);
    Insert_At_Cursor(Buffer=>Buf,Text=>"           edf_monoprocessor : response time analysis for EDF"&NL);
