@@ -1521,6 +1521,228 @@ package body Mast.Monoprocessor_Tools is
       Translate_Linear_Analysis_Results(Transaction,The_System);
    end Varying_Priorities_Analysis;
 
+   -------------------------------------
+   -- Non_Preemptive_Regions_Analysis --
+   -------------------------------------
+
+   procedure Non_Preemptive_Regions_Analysis
+     (The_System : in out Mast.Systems.System;
+      Verbose : Boolean:=True;
+      Stop_Factor_When_Not_Schedulable : Positive:=Positive'Last)
+   is
+      type Processor_ID is new Natural;
+      type Transaction_ID is new Natural;
+      type Task_ID is new Natural;
+      Max_Processors:constant Processor_ID:=Processor_ID
+        (Processing_Resources.Lists.Size
+         (The_System.Processing_Resources));
+      Max_Transactions:constant Transaction_ID:=
+        Transaction_ID((Mast.Max_Numbers.Calculate_Max_Transactions
+                        (The_System)));
+      Max_Tasks_Per_Transaction:constant Task_ID:=Task_ID
+        (Mast.Max_Numbers.Calculate_Max_Tasks_Per_Transaction(The_System));
+
+      subtype Processor_ID_Type is Processor_ID
+        range 0..Max_Processors;
+      subtype Transaction_ID_Type is Transaction_ID
+        range 0..Max_Transactions;
+      subtype Task_ID_Type is Task_ID
+        range 0..Max_Tasks_Per_Transaction;
+
+      package Translation is new Linear_Translation
+        (Processor_ID_Type, Transaction_ID_Type, Task_ID_Type,
+         Max_Processors, Max_Transactions, Max_Tasks_Per_Transaction);
+
+      use Translation;
+
+      Transaction : Linear_Transaction_System;
+      Li, Linew, Sik, Siknew, Fik, Ti, Di, Ri, Rbi, Qlast : Time;
+      Ci, Bi : array(Transaction_ID_Type) of Time := (others => 0.0);
+      Prioi : array(Transaction_ID_Type) of Priority;
+      Unbounded_Time : Boolean := False;
+      Analysis_Was_Aborted : Boolean;
+      NumJobs : Natural;
+      Ni : Task_ID_Type;
+
+   begin
+      Translate_Linear_System(The_System,Transaction,Verbose);
+      Translation.Clear_Time_Results(Transaction,The_System);
+      --show_linear_translation(Transaction);
+      
+      -- Determine Prioi, Ci and Bi for each transaction
+      for I in 1..Max_Transactions loop
+         exit when Transaction(I).Ni=0;
+         -- Determine transaction's priority, which should be the same
+         -- for all its tasks
+         Prioi(I) := Transaction(I).The_Task(1).Prioij;
+         for J in 2..Transaction(I).Ni loop
+            if Transaction(I).The_Task(J).Prioij /= Prioi(I) then
+               Tool_Exceptions.Set_Restriction_Message
+                 ("This analyis requires all tasks in a transaction" & 
+                    " to have the same priority");
+               raise Tool_Exceptions.Restriction_Not_Met;
+            end if;
+         end loop;
+           
+         -- Determine Ci and Bi by taking into account all regions (tasks)
+         for J in 1..Transaction(I).Ni loop
+            Ci(I) := Ci(I) + Transaction(I).The_Task(J).Cijown;
+            if Transaction(I).The_Task(J).Prioij < Prioi(I) then
+               if Transaction(I).The_Task(J).Cijown > Bi(I) then
+                  Bi(I) := Transaction(I).The_Task(J).Cijown;
+               end if;
+            end if;
+         end loop;
+         
+      end loop;
+      
+      -- Loop for each transaction, I, under analysis
+      for I in 1..Max_Transactions loop
+         exit when Transaction(I).Ni=0;
+         -- Calculate best-case response times
+         Analysis_Was_Aborted:=False;
+         Qlast := Transaction(I).The_Task(Transaction(I).Ni).Cijown;
+         Rbi:=0.0;
+         for Tsk in 1..Transaction(I).Ni loop
+            Rbi:=Rbi+Transaction(I).The_Task(Tsk).Cbijown;
+            Transaction(I).The_Task(Tsk).Rbij:=Rbi;
+         end loop;
+         
+         if Unbounded_Time or Analysis_Was_Aborted then
+            for J in 1..Transaction(I).Ni loop
+               Transaction(I).The_Task(J).Rij:=Large_Time;
+            end loop;
+         else
+            Ti:=Transaction(I).The_Task(1).Tijown;
+            Di:=Transaction(I).The_Task(Transaction(I).Ni).Dij;
+            Ni:=Transaction(I).Ni;
+            
+            -- Determine the length of the busy period
+            Li:=Bi(I)+Ci(I);
+            Ri:=0.0;
+            
+            -- Iterate until the length of the busy period converges
+            loop
+               Linew := Bi(I);
+               -- Add RBFj, request bound function for each transaction j
+               for J in 1..Max_Transactions loop
+                  exit when Transaction(I).Ni=0;
+                  -- Consider only higher or equal priority
+                  if Prioi(J) >= Prioi(I) then
+                     Linew := Linew + Ceiling(Li/Transaction(J).Ti)*Ci(J);
+                  end if;
+               end loop;
+               exit when Li=Linew;
+               Li:=Linew;
+               
+               -- check if busy period is too long
+               if Li>Analysis_Bound then
+                  Unbounded_Time:=True;
+                  exit;
+               end if;
+            end loop;
+            NumJobs:=Natural(Ceiling(Li/Ti));
+            
+            -- Store the worst-case response time obtained if it is large
+            if Unbounded_Time or Analysis_Was_Aborted then
+               for J in 1..Ni loop
+                  Transaction(I).The_Task(J).Rij:=Large_Time;
+               end loop;
+               if Verbose and then Analysis_Was_Aborted then
+                  Put_Line("Response time of task "&
+                             Transaction_ID'Image(I)&
+                             " exceeds the task deadline");
+               end if;
+               Transaction(I).The_Task(Ni).Jij:=Large_Time;
+            else
+               -- Initialize the response times
+               for J in 1..Ni loop
+                  Transaction(I).The_Task(J).Rij:=0.0;
+               end loop;
+
+               -- loop for all jobs in the busy period
+               for K in 1..NumJobs loop
+                  -- Calculate start time of the last region in the k-th job
+                  Sik := Time(K-1)*Transaction(I).Ti + Ci(I) - Qlast;
+                  Ri:=0.0;
+                  -- Iterate until the start time converges
+                  loop
+                     if Bi(I) > 0.0 then
+                        Siknew := Bi(I) + Time(K)*Ci(I) - Qlast;
+                        -- Add RBFj, request bound function 
+                        -- for each transaction j
+                        -- except the transaction I under analysis
+                        for J in 1..Max_Transactions loop
+                           exit when Transaction(I).Ni=0;
+                           -- Consider only higher or equal priority except I
+                           if I /= J and then Prioi(J) >= Prioi(I) then
+                              Siknew := Siknew + 
+                                Ceiling(Sik/Transaction(J).Ti)*Ci(J); 
+                           end if;
+                        end loop;
+                     else
+                        Siknew := Time(K)*Ci(I) - Qlast;
+                        -- Add RBFj star , closed request bound function 
+                        -- for each transaction j
+                        -- except the transaction I under analysis
+                        for J in 1..Max_Transactions loop
+                           exit when Transaction(I).Ni=0;
+                           -- Consider only higher or equal priority except I
+                           if I /= J and then Prioi(J) >= Prioi(I) then
+                              Siknew := Siknew + 
+                                (Floor(Sik/Transaction(J).Ti)+1.0)*Ci(J); 
+                           end if;
+                        end loop;
+                     end if;
+                     exit when Sik=Siknew;
+                     Sik:=Siknew;
+                  end loop;
+                  
+                  -- Calculate finish time of job k of transaction I
+                  Fik := Sik + Qlast;
+                  
+                  -- Calculate response time
+                  Ri:=Fik - Time(K-1)*Ti;
+                  if Ri > Transaction(I).The_Task(1).Rij then
+                     Transaction(I).The_Task(1).Rij:=Ri;
+                  end if;
+                  
+                  if Stop_Factor_When_Not_Schedulable/=Positive'Last and then
+                    Ri+Transaction(I).The_Task(1).Jinit>
+                    Time(1*Stop_Factor_When_Not_Schedulable)*Di
+                  then
+                     Analysis_Was_Aborted:=True;
+                     exit;
+                  end if;
+                  
+               end loop; -- all jobs in the busy period
+               exit when Analysis_Was_Aborted;
+            end if;
+         end if;
+         
+         -- Adjust the worst-case response times obtained
+         if not (Unbounded_Time or Analysis_Was_Aborted) then
+            for Tsk in 1..Transaction(I).Ni loop
+               if Transaction(I).The_Task(Tsk).Rij>0.0 then
+                  Transaction(I).The_Task(Tsk).Rij:=
+                    Transaction(I).The_Task(Tsk).Rij+
+                    Transaction(I).The_Task(1).Jinit;
+                  Transaction(I).The_Task(Tsk).Jij:=
+                    Transaction(I).The_Task(Tsk).Rij-
+                    Transaction(I).The_Task(Tsk).Rbij;
+               else
+                  Transaction(I).The_Task(Tsk).Rbij:=0.0;
+                  Transaction(I).The_Task(Tsk).Jij:=0.0;
+               end if;
+            end loop;
+         end if;
+   
+      end loop; -- for all transactions
+      
+      -- Put the results in place
+      Translate_Linear_Analysis_Results(Transaction,The_System);
+   end Non_Preemptive_Regions_Analysis;
+
 
    --------------------------------------------------------------
    -- We add the implementation of the package Mast-EDF_Tools: --

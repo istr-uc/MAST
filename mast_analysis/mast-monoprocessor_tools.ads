@@ -48,6 +48,11 @@ package Mast.Monoprocessor_Tools is
       Verbose : Boolean:=True;
       Stop_Factor_When_Not_Schedulable : Positive:=Positive'Last);
 
+   procedure Non_Preemptive_Regions_Analysis
+     (The_System : in out Mast.Systems.System;
+      Verbose : Boolean:=True;
+      Stop_Factor_When_Not_Schedulable : Positive:=Positive'Last);
+
    procedure Priority_Assignment
      (The_System : in out Mast.Systems.System;
       The_Tool: Mast.Tools.Worst_Case_Analysis_Tool;
