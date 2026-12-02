@@ -1569,7 +1569,7 @@ package body Mast.Monoprocessor_Tools is
       Translation.Clear_Time_Results(Transaction,The_System);
       --show_linear_translation(Transaction);
       
-      -- Determine Prioi, Ci and Bi for each transaction
+      -- Determine Prioi, Ci for each transaction
       for I in 1..Max_Transactions loop
          exit when Transaction(I).Ni=0;
          -- Determine transaction's priority, which should be the same
@@ -1584,13 +1584,26 @@ package body Mast.Monoprocessor_Tools is
             end if;
          end loop;
            
-         -- Determine Ci and Bi by taking into account all regions (tasks)
+         -- Determine Ci by taking into account all regions (tasks)
          for J in 1..Transaction(I).Ni loop
             Ci(I) := Ci(I) + Transaction(I).The_Task(J).Cijown;
-            if Transaction(I).The_Task(J).Prioij < Prioi(I) then
-               if Transaction(I).The_Task(J).Cijown > Bi(I) then
-                  Bi(I) := Transaction(I).The_Task(J).Cijown;
-               end if;
+         end loop;
+      end loop;
+         
+      -- Determine Bi for each transaction
+      for I in 1..Max_Transactions loop
+         exit when Transaction(I).Ni=0;
+         -- Determine Bi by taking into account all regions (tasks)
+         -- of lower priority transactions
+         for J in 1..Max_Transactions loop
+            exit when Transaction(J).Ni=0;
+            if Prioi(J) < Prioi(I) then
+               -- Iterate over all tasks of transaction J
+               for Tsk in 1..Transaction(J).Ni loop
+                  if Transaction(J).The_Task(Tsk).Cijown > Bi(I) then
+                     Bi(I) := Transaction(J).The_Task(Tsk).Cijown;
+                  end if;
+               end loop;
             end if;
          end loop;
          
@@ -1624,9 +1637,9 @@ package body Mast.Monoprocessor_Tools is
             -- Iterate until the length of the busy period converges
             loop
                Linew := Bi(I);
-               -- Add RBFj, request bound function for each transaction j
+               -- Add RBFj, request bound function for each transaction J
                for J in 1..Max_Transactions loop
-                  exit when Transaction(I).Ni=0;
+                  exit when Transaction(J).Ni=0;
                   -- Consider only higher or equal priority
                   if Prioi(J) >= Prioi(I) then
                      Linew := Linew + Ceiling(Li/Transaction(J).Ti)*Ci(J);
@@ -1673,7 +1686,7 @@ package body Mast.Monoprocessor_Tools is
                         -- for each transaction j
                         -- except the transaction I under analysis
                         for J in 1..Max_Transactions loop
-                           exit when Transaction(I).Ni=0;
+                           exit when Transaction(J).Ni=0;
                            -- Consider only higher or equal priority except I
                            if I /= J and then Prioi(J) >= Prioi(I) then
                               Siknew := Siknew + 
@@ -1686,7 +1699,7 @@ package body Mast.Monoprocessor_Tools is
                         -- for each transaction j
                         -- except the transaction I under analysis
                         for J in 1..Max_Transactions loop
-                           exit when Transaction(I).Ni=0;
+                           exit when Transaction(J).Ni=0;
                            -- Consider only higher or equal priority except I
                            if I /= J and then Prioi(J) >= Prioi(I) then
                               Siknew := Siknew + 
@@ -1703,8 +1716,8 @@ package body Mast.Monoprocessor_Tools is
                   
                   -- Calculate response time
                   Ri:=Fik - Time(K-1)*Ti;
-                  if Ri > Transaction(I).The_Task(1).Rij then
-                     Transaction(I).The_Task(1).Rij:=Ri;
+                  if Ri > Transaction(I).The_Task(Ni).Rij then
+                     Transaction(I).The_Task(Ni).Rij:=Ri;
                   end if;
                   
                   if Stop_Factor_When_Not_Schedulable/=Positive'Last and then
