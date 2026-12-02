@@ -1,5 +1,5 @@
 Model (
-   Model_Name          => table1.txt.pte,
+   Model_Name          => table1,
    System_Pip_Behaviour=> STRICT);
 
 Processing_Resource (
