@@ -80,6 +80,10 @@ begin
    Put_Line("          non_preemptive_rm      : non-preemptive response time analysis for single"); 
    Put_Line("                                   processor fixed-priority systems with arbitrary");
    Put_Line("                                   deadlines");
+   Put_Line("          non_preemptive_regions : non-preemptive response time analysis for single");
+   Put_Line("                                   processor fixed-priority systems composed of");
+   Put_Line("                                   transactions with sequences of non preemptible");
+   Put_Line("                                   regions");
    Put_Line("          varying_priorities     : varying priorities analysis for");
    Put_Line("                                   linear monoprocessor systems");
    Put_Line("          edf_monoprocessor      : response time analysis for EDF systems");
